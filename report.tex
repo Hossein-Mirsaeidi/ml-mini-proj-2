@@ -1,0 +1,539 @@
+\documentclass[11pt,a4paper]{article}
+
+% ----------------------------------------------------------------- packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Classification Methods}
+\lhead{\small ML Mini-Project 2}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\best}[1]{\textbf{#1}}
+
+% ================================================================= document
+\begin{document}
+
+% ----------------------------------------------------------------- title page
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries Machine Learning Mini-Project 2\par}
+\vspace{0.8cm}
+{\LARGE Classification with Logistic Regression,\\[0.3cm]
+LDA, QDA, and Support Vector Machines\par}
+\vspace{1.2cm}
+{\large A Comparative Study on the\\[0.2cm]
+Breast Cancer Wisconsin (Diagnostic) Dataset\par}
+\vspace{2.5cm}
+
+\begin{tabular}{rl}
+\textbf{Name:} & {[Your Name]}\\[0.4cm]
+\textbf{Student ID:} & {[Your Student ID]}\\[0.4cm]
+\textbf{Course:} & Machine Learning\\[0.4cm]
+\textbf{Date:} & 12 Khordad 1405 (May 2026)\\
+\end{tabular}
+
+\vfill
+{\large Binary classification of malignant vs.\ benign tumors using classical
+and kernel-based methods, with cross-validated hyperparameter tuning and a
+full comparative evaluation.\par}
+\vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ================================================================= 1. intro
+\section{Introduction}
+
+\textbf{Problem statement.} Breast cancer diagnosis from cytological imaging is
+a binary classification problem of high clinical importance: a tumor must be
+labelled as \emph{malignant} or \emph{benign}. An accurate, well-calibrated
+classifier can support radiologists, reduce unnecessary biopsies, and---most
+critically---avoid missing genuine cancers.
+
+\textbf{Dataset overview.} We use the \emph{Breast Cancer Wisconsin
+(Diagnostic)} dataset, available through \texttt{scikit-learn}. It contains
+\textbf{569 instances} described by \textbf{30 numeric features} computed from
+digitized images of fine-needle aspirates (FNA) of breast masses. The features
+are the \emph{mean}, \emph{standard error}, and \emph{worst} (largest) values
+of ten cell-nucleus characteristics: radius, texture, perimeter, area,
+smoothness, compactness, concavity, concave points, symmetry, and fractal
+dimension. The target is binary: \textbf{0 = malignant} (212 cases) and
+\textbf{1 = benign} (357 cases).
+
+\textbf{Project goals.} We systematically apply six classifiers---logistic
+regression, linear discriminant analysis (LDA), quadratic discriminant analysis
+(QDA), and support vector machines (SVM) with linear, polynomial, and RBF
+kernels. For each we tune hyperparameters by grid search with stratified
+cross-validation, evaluate on a held-out test set with multiple metrics
+(accuracy, precision, recall, F1, ROC/AUC), and finish with a comparative
+discussion of bias, variance, modelling assumptions, and interpretability.
+
+% ================================================================= 2. method
+\section{Methodology}
+
+\subsection{Logistic Regression}
+Logistic regression models the posterior probability of the positive class
+through the \emph{sigmoid} function applied to a linear combination of features:
+\begin{equation}
+P(y=1\mid \mathbf{x}) = \sigma(\mathbf{w}^{\!\top}\mathbf{x}+b),
+\qquad
+\sigma(z)=\frac{1}{1+e^{-z}} .
+\end{equation}
+Parameters are estimated by minimizing the regularized negative
+log-likelihood (cross-entropy) cost. With an $\ell_2$ penalty,
+\begin{equation}
+J(\mathbf{w},b) = -\sum_{i=1}^{n}\Big[y_i\log\hat p_i
++(1-y_i)\log(1-\hat p_i)\Big] + \frac{1}{2C}\,\lVert\mathbf{w}\rVert_2^2,
+\end{equation}
+where $\hat p_i=\sigma(\mathbf{w}^{\!\top}\mathbf{x}_i+b)$ and $C>0$ is the
+\emph{inverse} regularization strength: small $C$ means strong shrinkage. The
+decision boundary $\mathbf{w}^{\!\top}\mathbf{x}+b=0$ is linear, and each
+coefficient $w_j$ is the change in log-odds per unit of feature $j$ (an odds
+ratio of $e^{w_j}$).
+
+\subsection{Linear Discriminant Analysis (LDA)}
+LDA is a generative model that assumes each class is multivariate Gaussian with
+a class-specific mean $\boldsymbol\mu_k$ but a \emph{shared} covariance matrix
+$\boldsymbol\Sigma$. Applying Bayes' rule yields the linear discriminant
+function
+\begin{equation}
+\delta_k(\mathbf{x}) = \mathbf{x}^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu_k
+-\tfrac{1}{2}\boldsymbol\mu_k^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu_k
++\log\pi_k ,
+\end{equation}
+and a sample is assigned to $\arg\max_k\delta_k(\mathbf{x})$. Because
+$\boldsymbol\Sigma$ is common to both classes, the quadratic terms cancel and
+the boundary is \textbf{linear}. LDA has no hyperparameters to tune.
+
+\subsection{Quadratic Discriminant Analysis (QDA)}
+QDA relaxes the shared-covariance assumption: each class $k$ has its own
+covariance matrix $\boldsymbol\Sigma_k$. The discriminant function becomes
+\begin{equation}
+\delta_k(\mathbf{x}) = -\tfrac{1}{2}\log|\boldsymbol\Sigma_k|
+-\tfrac{1}{2}(\mathbf{x}-\boldsymbol\mu_k)^{\!\top}
+\boldsymbol\Sigma_k^{-1}(\mathbf{x}-\boldsymbol\mu_k)+\log\pi_k .
+\end{equation}
+The quadratic terms no longer cancel, so QDA produces a \textbf{quadratic}
+(curved) decision boundary. The price is many more parameters
+($\sim p(p{+}1)/2$ per class), which raises variance and can make
+$\boldsymbol\Sigma_k$ near-singular when $p$ is large relative to $n$.
+
+\subsection{Support Vector Machines (SVM)}
+The soft-margin SVM finds the maximum-margin separating hyperplane by solving
+the primal problem
+\begin{equation}
+\min_{\mathbf{w},b,\boldsymbol\xi}\;
+\tfrac{1}{2}\lVert\mathbf{w}\rVert^2 + C\sum_{i=1}^{n}\xi_i
+\quad\text{s.t.}\quad
+y_i'(\mathbf{w}^{\!\top}\mathbf{x}_i+b)\ge 1-\xi_i,\;\;\xi_i\ge 0,
+\end{equation}
+where $y_i'\in\{-1,+1\}$ and $C$ trades off margin width against margin
+violations. Equivalently it minimizes the \emph{hinge loss}
+$\sum_i\max(0,\,1-y_i'f(\mathbf{x}_i))+\tfrac{1}{2C}\lVert\mathbf{w}\rVert^2$.
+Non-linear boundaries are obtained with the \textbf{kernel trick}: data are
+mapped implicitly into a higher-dimensional space through a kernel
+$K(\mathbf{x}_i,\mathbf{x}_j)=\langle\phi(\mathbf{x}_i),\phi(\mathbf{x}_j)\rangle$.
+The kernels studied are
+\begin{align}
+\text{linear:}&\quad K(\mathbf{x}_i,\mathbf{x}_j)=\mathbf{x}_i^{\!\top}\mathbf{x}_j,\\
+\text{polynomial:}&\quad K(\mathbf{x}_i,\mathbf{x}_j)
+=(\gamma\,\mathbf{x}_i^{\!\top}\mathbf{x}_j+r)^{d},\\
+\text{RBF:}&\quad K(\mathbf{x}_i,\mathbf{x}_j)
+=\exp\!\big(-\gamma\lVert\mathbf{x}_i-\mathbf{x}_j\rVert^2\big).
+\end{align}
+
+\subsection{Evaluation Metrics}
+With TP, TN, FP, FN denoting true/false positives and negatives,
+\begin{equation*}
+\text{Accuracy}=\frac{\text{TP}+\text{TN}}{\text{TP}+\text{TN}+\text{FP}+\text{FN}},
+\quad
+\text{Precision}=\frac{\text{TP}}{\text{TP}+\text{FP}},
+\quad
+\text{Recall}=\frac{\text{TP}}{\text{TP}+\text{FN}},
+\end{equation*}
+\begin{equation*}
+\text{F1}=2\cdot\frac{\text{Precision}\cdot\text{Recall}}
+{\text{Precision}+\text{Recall}} .
+\end{equation*}
+The \textbf{ROC curve} plots the true-positive rate against the false-positive
+rate as the decision threshold is swept; the \textbf{AUC} (area under it) is a
+threshold-independent measure of discrimination, equal to the probability that
+a random positive is ranked above a random negative.
+
+\subsection{Hyperparameter Tuning}
+Hyperparameters are selected by \textbf{grid search with 5-fold stratified
+cross-validation} on the training set only. Stratification preserves the
+class proportions in every fold, which matters because the dataset is
+moderately imbalanced. The configuration with the highest mean CV accuracy is
+refit on the full training set and evaluated \emph{once} on the untouched test
+set, so reported test metrics are unbiased estimates of generalization.
+
+% ============================================================ 3. setup/results
+\section{Experimental Setup and Results}
+
+\subsection{Exploratory Data Analysis}
+The dataset has \textbf{no missing values} and all 30 features are numeric.
+Figure~\ref{fig:classdist} shows the class distribution: 357 benign
+(62.7\%) vs.\ 212 malignant (37.3\%)---a moderate imbalance that justifies
+stratified splitting and CV.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.46\textwidth}
+\includegraphics[width=\textwidth]{class_distribution.pdf}
+\caption{Class distribution.}
+\label{fig:classdist}
+\end{subfigure}\hfill
+\begin{subfigure}{0.52\textwidth}
+\includegraphics[width=\textwidth]{lda_projection.pdf}
+\caption{Training data on the LDA discriminant axis.}
+\label{fig:ldaproj}
+\end{subfigure}
+\caption{Class balance and class separability on a single discriminant axis.}
+\end{figure}
+
+The correlation heatmap (Figure~\ref{fig:corr}) reveals very strong
+multicollinearity among the size descriptors (\texttt{radius},
+\texttt{perimeter}, \texttt{area} are nearly perfectly correlated, as expected
+geometrically). The boxplots (Figure~\ref{fig:box}) show clear separation for
+size- and shape-related features: malignant tumors have systematically larger
+radius, perimeter, area, concavity, and concave points.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{correlation_heatmap.pdf}
+\caption{Correlation among the ten ``mean'' features and the target. Note the
+near-perfect correlation between radius, perimeter, and area.}
+\label{fig:corr}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{boxplots.pdf}
+\caption{Distributions of six representative features grouped by class.
+Malignant tumors are consistently larger and more irregular.}
+\label{fig:box}
+\end{figure}
+
+\textbf{Most discriminative features.} Ranking features by absolute correlation
+with the target, the strongest individual predictors are \emph{worst concave
+points} (0.79), \emph{worst perimeter} (0.78), \emph{mean concave points}
+(0.78), \emph{worst radius} (0.78), and \emph{worst area} (0.73). Size and
+boundary-irregularity measures dominate.
+
+\subsection{Data Preprocessing}
+The data were split \textbf{80/20} (455 train, 114 test) with
+\texttt{random\_state=42} and stratification. Features were standardized with a
+\texttt{StandardScaler} \emph{fitted on the training set only} and then applied
+to both sets, preventing information leakage. Scaling is critical for the SVMs
+(the RBF kernel uses Euclidean distances, which would be dominated by
+large-scale features such as \texttt{area}) and for fair $\ell_2$
+regularization in logistic regression (the penalty must act comparably across
+features). LDA/QDA are scale-invariant in their decision rule, but were given
+the same scaled input for a consistent comparison.
+
+\subsection{Logistic Regression}
+\texttt{LogisticRegressionCV} with an $\ell_2$ penalty and the \texttt{lbfgs}
+solver searched $C\in\{10^{-3},\dots,10^{3}\}$ (20 values). The selected value
+was $\boldsymbol{C=0.162}$, i.e.\ moderate regularization---appropriate given
+the multicollinearity. Figure~\ref{fig:lrcv} shows CV accuracy rising sharply
+for very small $C$ and then plateauing. Figure~\ref{fig:lrcoef} shows the
+fifteen largest coefficients. Since the model predicts the \emph{benign} class,
+negative coefficients push toward malignancy: \emph{worst texture},
+\emph{worst concave points}, \emph{worst radius}, \emph{worst area} and
+\emph{radius error} carry large negative weights, confirming the EDA.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.50\textwidth}
+\includegraphics[width=\textwidth]{logreg_cv.pdf}
+\caption{CV accuracy vs.\ $C$.}
+\label{fig:lrcv}
+\end{subfigure}\hfill
+\begin{subfigure}{0.48\textwidth}
+\includegraphics[width=\textwidth]{logreg_coef.pdf}
+\caption{Top-15 coefficients (green$=$benign, red$=$malignant).}
+\label{fig:lrcoef}
+\end{subfigure}
+\caption{Logistic regression: hyperparameter tuning and feature importance.}
+\end{figure}
+
+\subsection{LDA and QDA}
+LDA was trained directly (no hyperparameters). The projection of the training
+data onto its single discriminant axis (Figure~\ref{fig:ldaproj}) shows two
+roughly bell-shaped, well-separated clouds. For QDA, fitting two full
+$30\times30$ covariance matrices from 455 samples is unstable, so PCA was
+applied (fitted on the training set) and its dimensionality chosen by CV;
+\textbf{8 components} gave the best CV accuracy (0.967). The final QDA model is
+the pipeline PCA(8)$\,\to\,$QDA.
+
+\subsection{Support Vector Machines}
+Each kernel was tuned by \texttt{GridSearchCV} with 5-fold stratified CV.
+Table~\ref{tab:svmbest} lists the selected hyperparameters; the tuning
+surfaces appear in Figures~\ref{fig:linsvm}--\ref{fig:rbfsvm}.
+
+\begin{table}[H]
+\centering
+\caption{Best SVM hyperparameters found by grid search.}
+\label{tab:svmbest}
+\begin{tabular}{lll}
+\toprule
+\textbf{Kernel} & \textbf{Search grid} & \textbf{Best parameters}\\
+\midrule
+Linear & $C\in[10^{-3},10^{3}]$ (10 values)
+       & $C=0.10$\\
+Polynomial & $C\in[10^{-2},10^{2}]$, $d\in\{2,3,4\}$
+           & $C=1.0,\;d=4$\\
+RBF & $C\in[10^{-2},10^{3}]$, $\gamma\in[10^{-4},10^{0}]$
+    & $C=21.5,\;\gamma=6.0\times10^{-3}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{linear_svm_cv.pdf}
+\caption{Linear SVM: CV accuracy vs.\ $C$. Performance is flat once $C$ is large
+enough to fit the (nearly separable) data.}
+\label{fig:linsvm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.58\textwidth}
+\includegraphics[width=\textwidth]{poly_svm_heatmap.pdf}
+\caption{Polynomial SVM, CV accuracy over $(C,d)$.}
+\end{subfigure}\hfill
+\begin{subfigure}{0.40\textwidth}
+\includegraphics[width=\textwidth]{rbf_svm_heatmap.pdf}
+\caption{RBF SVM, CV accuracy over $(C,\gamma)$.}
+\label{fig:rbfsvm}
+\end{subfigure}
+\caption{Cross-validation tuning heatmaps for the polynomial and RBF kernels.
+The RBF surface collapses toward the majority-class baseline for large
+$\gamma$, a clear overfitting regime.}
+\end{figure}
+
+\subsection{Test-Set Metrics}
+Table~\ref{tab:metrics} summarizes performance on the 114-sample test set;
+the best value in each column is in \best{bold}. ``Malignant recall'' is the
+sensitivity to cancer (recall of the malignant class), the clinically critical
+quantity.
+
+\begin{table}[H]
+\centering
+\caption{Test-set performance of all six classifiers. Best per column in bold.}
+\label{tab:metrics}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall}
+& \textbf{F1} & \textbf{AUC} & \textbf{Malig.\ recall}\\
+\midrule
+Logistic Regression & \best{0.9825} & \best{0.9861} & \best{0.9861}
+                    & \best{0.9861} & 0.9960 & \best{0.9762}\\
+LDA                 & 0.9561 & 0.9467 & \best{0.9861} & 0.9660 & 0.9924 & 0.9048\\
+QDA (PCA-8)         & 0.9211 & 0.9701 & 0.9028 & 0.9353 & 0.9907 & 0.9524\\
+Linear SVM          & \best{0.9825} & \best{0.9861} & \best{0.9861}
+                    & \best{0.9861} & 0.9937 & \best{0.9762}\\
+Polynomial SVM      & 0.9737 & 0.9859 & 0.9722 & 0.9790 & \best{0.9964} & \best{0.9762}\\
+RBF SVM             & \best{0.9825} & \best{0.9861} & \best{0.9861}
+                    & \best{0.9861} & \best{0.9964} & \best{0.9762}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{confusion_matrices.pdf}
+\caption{Confusion matrices for all six models on the test set
+(rows$=$true, columns$=$predicted).}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\textwidth]{roc_curves.pdf}
+\caption{ROC curves of all six models overlaid, with AUC values in the legend.
+All curves hug the top-left corner.}
+\label{fig:roc}
+\end{figure}
+
+% ================================================================= 4. discuss
+\section{Comparative Analysis and Discussion}
+
+\subsection{Metrics Table}
+Three models tie for the top overall score---\textbf{logistic regression},
+\textbf{linear SVM}, and \textbf{RBF SVM}---each at 98.25\% accuracy and 0.986
+F1. The RBF and polynomial SVMs achieve the highest AUC (0.9964), meaning their
+\emph{ranking} of cases is marginally the best. LDA trails slightly (95.6\%) and
+QDA is clearly last (92.1\%). The most striking observation is that the
+\emph{simplest} models match the most flexible one: the extra capacity of QDA
+and a degree-4 polynomial kernel is not rewarded.
+
+\subsection{Confusion Matrices}
+Table~\ref{tab:errors} extracts the two error types from
+Figure~\ref{fig:cm}. In the medical context the errors are \textbf{not}
+equally costly:
+\begin{itemize}[noitemsep]
+\item A \textbf{false negative} (FN)---a malignant tumor predicted benign---tells
+a cancer patient they are healthy, delaying treatment. This is potentially
+\emph{life-threatening}.
+\item A \textbf{false positive} (FP)---a benign tumor predicted malignant---causes
+anxiety and an unnecessary biopsy, but is far less dangerous and is usually
+caught on follow-up.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Error breakdown on the test set. FN = cancers missed (costly);
+FP = false alarms.}
+\label{tab:errors}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{FN (cancers missed)} & \textbf{FP (false alarms)}\\
+\midrule
+Logistic Regression & 1 & 1\\
+LDA                 & 4 & 1\\
+QDA (PCA-8)         & 2 & 7\\
+Linear SVM          & 1 & 1\\
+Polynomial SVM      & 1 & 2\\
+RBF SVM             & 1 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The clinically preferred model minimizes \textbf{false negatives}. Logistic
+regression, linear SVM, and RBF SVM each miss only \emph{one} cancer (malignant
+recall $=0.976$). LDA misses four---its lower malignant recall (0.905) is its
+main weakness. QDA misses two cancers but raises seven false alarms; it errs
+on the ``safe'' side but is the least accurate overall.
+
+\subsection{ROC Curves and AUC}
+Every ROC curve in Figure~\ref{fig:roc} hugs the top-left corner, with AUC
+between 0.991 and 0.996. The AUC is threshold-independent: it measures how well
+a model \emph{ranks} cancers above benign cases, regardless of the 0.5 cut-off.
+The near-perfect AUCs confirm that the dataset is highly separable and that all
+six models are excellent rankers. Practically, a clinic could exploit this by
+\emph{shifting the operating threshold} along the ROC curve---accepting more
+false positives to push the true-positive rate (sensitivity) even closer to
+100\%, exactly the trade-off cancer screening demands.
+
+\subsection{SVM Kernel Comparison}
+The \textbf{linear} SVM already performs at the top because, after
+standardization, the 30-dimensional feature space is close to linearly
+separable---the data geometry simply does not require a curved boundary. The
+\textbf{RBF} kernel matches it: its tuned $\gamma=6\times10^{-3}$ is small, so
+each support vector has broad influence and the boundary is gentle, almost
+linear. The RBF heatmap (Figure~\ref{fig:rbfsvm}) shows accuracy collapsing for
+large $\gamma$, where each point influences only itself---severe overfitting.
+The \textbf{polynomial} kernel is the most hyperparameter-sensitive; although CV
+selected degree 4, it gives \emph{no} accuracy gain over the linear kernel and
+slightly more false alarms. \emph{When to prefer each:} linear when the data are
+(nearly) linearly separable or when speed matters; RBF as a robust default for
+unknown non-linear structure; polynomial when a specific interaction order is
+expected. Kernel choice is fundamentally a \textbf{bias--variance} decision:
+linear $=$ high bias / low variance; high-degree polynomial and large-$\gamma$
+RBF $=$ low bias / high variance.
+
+\subsection{Assumptions and Interpretability}
+\textbf{Interpretability.} Logistic regression and LDA are transparent: every
+coefficient has a direct meaning (a log-odds change, or a direction in feature
+space), so a clinician can see \emph{which} nucleus measurements drive a
+prediction and by how much. SVMs are comparatively \textbf{black-box}---the
+decision rule lives in a high-dimensional (for RBF, infinite-dimensional) kernel
+space and is expressed through support vectors rather than feature weights.
+
+\textbf{LDA/QDA assumptions.} Both assume within-class \emph{normality}; the
+LDA-axis histogram (Figure~\ref{fig:ldaproj}) is approximately bell-shaped,
+though several raw features (area, concavity) are right-skewed, so the
+assumption holds only roughly. LDA additionally assumes a \emph{common
+covariance matrix}; this is the weaker assumption, since malignant tumors are
+visibly more variable than benign ones (wider boxplots). QDA was designed to
+fix exactly this, yet it performs \emph{worse}---because estimating separate
+covariances costs variance that the near-linear problem does not repay. LDA's
+mild bias is more than offset by its low variance, which is why it still scores
+near the top.
+
+\subsection{Pros and Cons Summary}
+\textbf{Logistic Regression.} \emph{Pros:} probabilistic outputs, highly
+interpretable coefficients/odds ratios, $\ell_2$ regularization handles the
+multicollinearity, fast, top empirical score. \emph{Cons:} assumes a linear
+log-odds relationship; interactions must be hand-engineered.
+
+\textbf{LDA.} \emph{Pros:} no hyperparameters, very low variance, interpretable,
+strong here because the classes are nearly linearly separable. \emph{Cons:}
+relies on Gaussian, equal-covariance assumptions only roughly met; lowest
+malignant recall of the six models.
+
+\textbf{QDA.} \emph{Pros:} flexible quadratic boundary, allows class-specific
+covariance. \emph{Cons:} many parameters $\Rightarrow$ high variance and
+near-singular covariances on 30 collinear features (needed PCA); lowest accuracy
+and most false alarms here---flexibility unwarranted for this data.
+
+\textbf{Linear SVM.} \emph{Pros:} strong margin-based generalization, excellent
+on this near-separable data, a single hyperparameter. \emph{Cons:} purely linear
+boundary; less directly interpretable than logistic regression.
+
+\textbf{Polynomial SVM.} \emph{Pros:} can model feature interactions of a chosen
+order. \emph{Cons:} the most hyperparameter-sensitive kernel; high degrees
+overfit and are numerically delicate; no benefit over the linear kernel here.
+
+\textbf{RBF SVM.} \emph{Pros:} flexible, robust general-purpose non-linear
+classifier; top-tier accuracy and AUC after tuning. \emph{Cons:} two coupled
+hyperparameters ($C,\gamma$) needing careful search; sensitive to scaling;
+black-box.
+
+% ================================================================= 5. concl
+\section{Conclusion}
+
+All six classifiers achieve high accuracy (92--98\%) and AUC above 0.99 on the
+Breast Cancer Wisconsin dataset, because the malignant and benign classes are
+strongly---and almost linearly---separable once the features are standardized.
+The key takeaway is that the \textbf{simpler, lower-variance models} (logistic
+regression, LDA, linear SVM) are fully competitive with, and here equal to, the
+more flexible RBF SVM, while QDA and the high-degree polynomial kernel gain
+nothing from their extra capacity. This is a textbook illustration of the
+\textbf{bias--variance trade-off}: when a simple boundary already fits, added
+flexibility only fits noise. Feature scaling proved essential for the SVMs and
+for fair regularization. In a clinical setting the decisive criterion is
+\textbf{minimizing missed cancers}; logistic regression, linear SVM, and RBF SVM
+each miss only one, and the decision threshold can be shifted along the ROC
+curve to raise sensitivity further.
+
+\textbf{Possible extensions:} feature selection to remove collinearity;
+ensemble methods (random forests, gradient boosting); explicit cost-sensitive
+learning or \texttt{class\_weight} tuning to penalize false negatives;
+probability calibration; and explainability tools (e.g.\ SHAP) to make the SVMs
+interpretable for clinical deployment.
+
+% ================================================================= appendix
+\appendix
+\section{Reproducibility}
+All experiments used \texttt{scikit-learn} with a fixed seed
+(\texttt{random\_state=42}), an 80/20 stratified train/test split, and 5-fold
+\texttt{StratifiedKFold} cross-validation for every grid search. The complete
+code, outputs, and markdown commentary are provided in the accompanying Jupyter
+notebook \texttt{Breast\_Cancer\_Classification.ipynb}, which runs top to bottom
+without errors.
+
+\end{document}
