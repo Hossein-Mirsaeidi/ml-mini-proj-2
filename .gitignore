@@ -14,3 +14,7 @@ __pycache__/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# ignore pdf and tex files
+*.pdf
+*.tex
