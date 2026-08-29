@@ -6,8 +6,7 @@ Binary classification of breast tumors (malignant vs. benign) on the Breast Canc
 
 - `Breast_Cancer_Classification.ipynb` - main notebook (code, outputs, figures)
 - `report.pdf` - handwritten report, including figures.
-- `Video.mkv` - video explanation.
-- `figures/` - exported PDF figures used in the report
+- `video_link.txt` - text file containing the link to the video presentation.
 
 ## Setup
 
